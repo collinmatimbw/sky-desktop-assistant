@@ -1,2 +1,11 @@
 .venv
 /.idea
+__pycache__/
+*.pyc
+*.pyo
+vosk-model.zip
+test_audio.wav
+*.pt
+collin_email.json
+Jarvis/assistant_name.txt
+Jarvis/data.txt
