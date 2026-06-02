@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sky - Desktop Assistant</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: #0a0a0f;
+    color: #00e5ff;
+    font-family: 'Segoe UI', Arial, sans-serif;
+    height: 100vh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    user-select: none;
+  }
+
+  .container {
+    position: relative;
+    width: 100vw;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* Grid overlay */
+  .grid {
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background-image:
+      linear-gradient(rgba(0, 229, 255, 0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0, 229, 255, 0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* Particles canvas */
+  #particles {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 1;
+    pointer-events: none;
+  }
+
+  /* Center content */
+  .center {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+  }
+
+  /* Logo ring */
+  .ring-container {
+    position: relative;
+    width: 260px;
+    height: 260px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .ring {
+    position: absolute;
+    border-radius: 50%;
+    border: 2px solid rgba(0, 229, 255, 0.15);
+    animation: ringPulse 3s ease-in-out infinite;
+  }
+  .ring:nth-child(1) { width: 260px; height: 260px; animation-delay: 0s; }
+  .ring:nth-child(2) { width: 220px; height: 220px; animation-delay: 0.5s; }
+  .ring:nth-child(3) { width: 180px; height: 180px; animation-delay: 1s; }
+
+  @keyframes ringPulse {
+    0%, 100% { transform: scale(1); opacity: 0.3; border-color: rgba(0, 229, 255, 0.15); }
+    50% { transform: scale(1.08); opacity: 0.6; border-color: rgba(0, 229, 255, 0.4); }
+  }
+
+  /* Wave canvas */
+  #waveCanvas {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    z-index: 3;
+  }
+
+  /* Sky logo text */
+  .logo {
+    position: relative;
+    z-index: 4;
+    font-size: 52px;
+    font-weight: 300;
+    letter-spacing: 12px;
+    text-transform: uppercase;
+    background: linear-gradient(135deg, #00e5ff, #0077ff);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    text-shadow: 0 0 40px rgba(0, 229, 255, 0.3);
+  }
+
+  .subtitle {
+    position: relative;
+    z-index: 4;
+    font-size: 13px;
+    letter-spacing: 6px;
+    color: rgba(0, 229, 255, 0.4);
+    text-transform: uppercase;
+    margin-top: -4px;
+  }
+
+  /* Status bar */
+  .status-bar {
+    position: fixed;
+    bottom: 30px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 12px;
+    letter-spacing: 2px;
+    color: rgba(0, 229, 255, 0.5);
+    text-transform: uppercase;
+  }
+
+  .status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #00e5ff;
+    transition: all 0.3s ease;
+  }
+  .status-dot.idle { background: #00e5ff; opacity: 0.3; }
+  .status-dot.listening { background: #00ff88; opacity: 1; box-shadow: 0 0 12px #00ff88; animation: dotPulse 0.8s ease-in-out infinite; }
+  .status-dot.speaking { background: #ff6600; opacity: 1; box-shadow: 0 0 12px #ff6600; animation: dotPulse 0.4s ease-in-out infinite; }
+
+  @keyframes dotPulse {
+    0%, 100% { transform: scale(1); opacity: 0.8; }
+    50% { transform: scale(1.5); opacity: 1; }
+  }
+
+  .status-text { transition: color 0.3s ease; }
+
+  /* Corner decorations */
+  .corner {
+    position: fixed;
+    z-index: 1;
+    opacity: 0.08;
+  }
+  .corner-tl { top: 20px; left: 20px; border-top: 1px solid #00e5ff; border-left: 1px solid #00e5ff; width: 60px; height: 60px; }
+  .corner-tr { top: 20px; right: 20px; border-top: 1px solid #00e5ff; border-right: 1px solid #00e5ff; width: 60px; height: 60px; }
+  .corner-bl { bottom: 20px; left: 20px; border-bottom: 1px solid #00e5ff; border-left: 1px solid #00e5ff; width: 60px; height: 60px; }
+  .corner-br { bottom: 20px; right: 20px; border-bottom: 1px solid #00e5ff; border-right: 1px solid #00e5ff; width: 60px; height: 60px; }
+
+  /* Scan line */
+  .scanline {
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0, 229, 255, 0.015) 2px,
+      rgba(0, 229, 255, 0.015) 4px
+    );
+    pointer-events: none;
+    z-index: 0;
+  }
+</style>
+</head>
+<body>
+
+<div class="grid"></div>
+<div class="scanline"></div>
+<canvas id="particles"></canvas>
+
+<div class="corner corner-tl"></div>
+<div class="corner corner-tr"></div>
+<div class="corner corner-bl"></div>
+<div class="corner corner-br"></div>
+
+<div class="container">
+  <div class="center">
+    <div class="ring-container">
+      <div class="ring"></div>
+      <div class="ring"></div>
+      <div class="ring"></div>
+      <canvas id="waveCanvas"></canvas>
+      <div class="logo">SKY</div>
+    </div>
+    <div class="subtitle">Desktop Assistant</div>
+  </div>
+</div>
+
+<div class="status-bar">
+  <span class="status-dot idle" id="statusDot"></span>
+  <span class="status-text" id="statusText">INITIALIZING</span>
+</div>
+
+<script>
+// ── Particles ────────────────────────────────────────────────
+const pCanvas = document.getElementById('particles');
+const pCtx = pCanvas.getContext('2d');
+let pW, pH, particles = [];
+
+function resizeParticles() {
+  pW = pCanvas.width = window.innerWidth;
+  pH = pCanvas.height = window.innerHeight;
+}
+window.addEventListener('resize', resizeParticles);
+resizeParticles();
+
+class Particle {
+  constructor() {
+    this.reset();
+  }
+  reset() {
+    this.x = Math.random() * pW;
+    this.y = Math.random() * pH;
+    this.size = Math.random() * 2 + 0.5;
+    this.speedX = (Math.random() - 0.5) * 0.3;
+    this.speedY = (Math.random() - 0.5) * 0.3;
+    this.opacity = Math.random() * 0.5 + 0.1;
+  }
+  update() {
+    this.x += this.speedX;
+    this.y += this.speedY;
+    if (this.x < 0 || this.x > pW || this.y < 0 || this.y > pH) this.reset();
+  }
+  draw() {
+    pCtx.beginPath();
+    pCtx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+    pCtx.fillStyle = `rgba(0, 229, 255, ${this.opacity})`;
+    pCtx.fill();
+  }
+}
+
+for (let i = 0; i < 80; i++) particles.push(new Particle());
+
+function drawParticles() {
+  pCtx.clearRect(0, 0, pW, pH);
+  particles.forEach(p => { p.update(); p.draw(); });
+  // Draw connections
+  for (let i = 0; i < particles.length; i++) {
+    for (let j = i + 1; j < particles.length; j++) {
+      const dx = particles[i].x - particles[j].x;
+      const dy = particles[i].y - particles[j].y;
+      const dist = Math.sqrt(dx * dx + dy * dy);
+      if (dist < 120) {
+        pCtx.beginPath();
+        pCtx.moveTo(particles[i].x, particles[i].y);
+        pCtx.lineTo(particles[j].x, particles[j].y);
+        pCtx.strokeStyle = `rgba(0, 229, 255, ${0.06 * (1 - dist / 120)})`;
+        pCtx.lineWidth = 0.5;
+        pCtx.stroke();
+      }
+    }
+  }
+}
+
+// ── Wave Canvas ──────────────────────────────────────────────
+const wCanvas = document.getElementById('waveCanvas');
+const wCtx = wCanvas.getContext('2d');
+let wW, wH;
+
+function resizeWave() {
+  const rect = wCanvas.parentElement.getBoundingClientRect();
+  wCanvas.width = wW = rect.width;
+  wCanvas.height = wH = rect.height;
+}
+window.addEventListener('resize', resizeWave);
+resizeWave();
+
+let state = 'idle'; // idle, listening, speaking
+let waveAmplitude = 0;
+let targetAmplitude = 0;
+
+function drawWave(time) {
+  wCtx.clearRect(0, 0, wW, wH);
+
+  // Smooth amplitude transition
+  waveAmplitude += (targetAmplitude - waveAmplitude) * 0.05;
+
+  const cx = wW / 2;
+  const cy = wH / 2;
+  const baseRadius = Math.min(wW, wH) * 0.32;
+  const waves = state === 'speaking' ? 4 : 3;
+  const colors = [
+    'rgba(0, 229, 255, 0.25)',
+    'rgba(0, 229, 255, 0.15)',
+    'rgba(0, 119, 255, 0.12)',
+    'rgba(0, 229, 255, 0.08)',
+  ];
+
+  for (let w = 0; w < waves; w++) {
+    wCtx.beginPath();
+    const points = 80;
+    const speed = state === 'speaking' ? 0.008 : 0.004;
+    const freq = state === 'speaking' ? 18 : 12;
+    const amp = waveAmplitude * (1 - w * 0.2);
+
+    for (let i = 0; i <= points; i++) {
+      const angle = (i / points) * Math.PI * 2;
+      const wave1 = Math.sin(angle * freq + time * speed + w * 1.5) * amp;
+      const wave2 = Math.sin(angle * (freq * 0.6) + time * speed * 1.3 + w) * amp * 0.5;
+      const r = baseRadius + wave1 + wave2;
+      const x = cx + Math.cos(angle) * r;
+      const y = cy + Math.sin(angle) * r;
+      if (i === 0) wCtx.moveTo(x, y);
+      else wCtx.lineTo(x, y);
+    }
+    wCtx.closePath();
+    wCtx.fillStyle = colors[w % colors.length];
+    wCtx.fill();
+    wCtx.strokeStyle = `rgba(0, 229, 255, ${0.1 - w * 0.02})`;
+    wCtx.lineWidth = 1;
+    wCtx.stroke();
+  }
+
+  // Center glow
+  const glow = wCtx.createRadialGradient(cx, cy, 0, cx, cy, baseRadius * 0.3);
+  glow.addColorStop(0, `rgba(0, 229, 255, ${0.08 + waveAmplitude * 0.001})`);
+  glow.addColorStop(1, 'rgba(0, 229, 255, 0)');
+  wCtx.fillStyle = glow;
+  wCtx.beginPath();
+  wCtx.arc(cx, cy, baseRadius * 0.3, 0, Math.PI * 2);
+  wCtx.fill();
+}
+
+// ── Status Polling ───────────────────────────────────────────
+let statusDot = document.getElementById('statusDot');
+let statusText = document.getElementById('statusText');
+
+async function pollStatus() {
+  try {
+    const resp = await fetch('/status');
+    const data = await resp.json();
+    state = data.state || 'idle';
+    const lastCommand = data.last_command || '';
+
+    // Update UI
+    statusDot.className = 'status-dot ' + state;
+    const labels = { idle: 'STANDBY', listening: 'LISTENING', speaking: 'SPEAKING' };
+    statusText.textContent = labels[state] || 'STANDBY';
+
+    // Set wave amplitude target
+    if (state === 'listening') targetAmplitude = 14;
+    else if (state === 'speaking') targetAmplitude = 22;
+    else targetAmplitude = 4;
+
+  } catch (e) {
+    // Server not ready yet
+  }
+}
+
+// Poll every 300ms
+setInterval(pollStatus, 300);
+pollStatus();
+
+// ── Animation Loop ──────────────────────────────────────────
+function animate(time) {
+  drawParticles();
+  drawWave(time);
+  requestAnimationFrame(animate);
+}
+animate(0);
+</script>
+</body>
+</html>
